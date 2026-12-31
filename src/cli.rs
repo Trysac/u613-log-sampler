@@ -13,7 +13,7 @@ use crate::uniform::Reservoir;
 
 const MAX_PASSED_ERRORS: usize = 100_000;
 
-const USAGE: &str = "usage: trysac-log-sampler --mode <reservoir|rate|per-key|dedup> [options]\n\noptions:\n  --size N            reservoir size (default 100)\n  --seed N            seed (default 0)\n  --rate F            rate mode: fraction of keys kept (default 0.01)\n  --first N           per-key mode: lines kept first per key (default 10)\n  --then-every N      per-key mode: then 1 of every N (default 100)\n  --max-keys N        per-key mode: tracked keys limit (default 10000)\n  --window-ms N       dedup mode: window in milliseconds (default 1000)\n  --max-templates N   dedup mode: tracked templates limit (default 10000)\n  --json              read JSON Lines\n  --message-field F   JSON field of the message (default message)\n  --level-field F     JSON field of the level (default level)\n  --timestamp-field F field of the timestamp (default timestamp)\n  --key-field F       field of the sampling key (default trace_id)\n  --no-keep-errors    do not let error lines pass every sampler\n  --weights           add sample_weight to kept lines\n  -h, --help          show this help\n";
+const USAGE: &str = "usage: log-sampler --mode <reservoir|rate|per-key|dedup> [options]\n\noptions:\n  --size N            reservoir size (default 100)\n  --seed N            seed (default 0)\n  --rate F            rate mode: fraction of keys kept (default 0.01)\n  --first N           per-key mode: lines kept first per key (default 10)\n  --then-every N      per-key mode: then 1 of every N (default 100)\n  --max-keys N        per-key mode: tracked keys limit (default 10000)\n  --window-ms N       dedup mode: window in milliseconds (default 1000)\n  --max-templates N   dedup mode: tracked templates limit (default 10000)\n  --json              read JSON Lines\n  --message-field F   JSON field of the message (default message)\n  --level-field F     JSON field of the level (default level)\n  --timestamp-field F field of the timestamp (default timestamp)\n  --key-field F       field of the sampling key (default trace_id)\n  --no-keep-errors    do not let error lines pass every sampler\n  --weights           add sample_weight to kept lines\n  -h, --help          show this help\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -324,7 +324,7 @@ fn execute(
         Mode::Rate | Mode::PerKey => run_stateless(mode, &options, input, output)?,
         Mode::Dedup => run_dedup(&options, input, output)?,
     };
-    writeln!(errors, "trysac-log-sampler: {stats}")?;
+    writeln!(errors, "log-sampler: {stats}")?;
     Ok(())
 }
 
@@ -341,7 +341,7 @@ pub fn run(
     match execute(args, input, output, errors) {
         Ok(()) => 0,
         Err(error) => {
-            let _ = writeln!(errors, "trysac-log-sampler: error: {error}");
+            let _ = writeln!(errors, "log-sampler: error: {error}");
             if matches!(error, SamplerError::InvalidConfig(_)) {
                 2
             } else {

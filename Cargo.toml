@@ -15,6 +15,10 @@ exclude = ["scripts/", ".github/", ".semgrep/", "fabrica.json", "docs-manifest.j
 name = "log_sampler"
 path = "src/lib.rs"
 
+[[bin]]
+name = "log-sampler"
+path = "src/main.rs"
+
 [features]
 # CI-only conformance tier: tests behind `#![cfg(feature = "conformance")]` run only when FABRICA_CI=1.
 conformance = []

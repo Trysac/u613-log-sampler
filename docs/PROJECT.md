@@ -6,7 +6,7 @@ Reduce large log streams with uniform, reservoir, rate and per-key sampling, and
 
 ## Scope
 
-- In scope: the public library API of the `log_sampler` crate and the `trysac-log-sampler` command that reads standard input and writes standard output, as documented in [README.md](../README.md).
+- In scope: the public library API of the `log_sampler` crate and the `log-sampler` command that reads standard input and writes standard output, as documented in [README.md](../README.md).
 - Plain text and JSON Lines input, with configurable message, level, timestamp and key field names.
 - Out of scope: shipping logs to a service, tail-based trace sampling, and learning message templates with a model. Dependencies beyond the runtime `serde_json` need a recorded decision first.
 

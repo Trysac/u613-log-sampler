@@ -2,7 +2,7 @@
 
 Log streams grow faster than anyone reads them, and keeping every line is expensive. Cutting lines without a record makes later counts wrong. This crate reduces a stream with reservoir, rate and per-key sampling, and collapses repeated messages inside a time window. Every sampler counts what it saw, kept and dropped, and kept lines can carry a `sample_weight`.
 
-The library crate is `log_sampler`; the command is `trysac-log-sampler`. It has no network access and no background threads.
+The library crate is `log_sampler`; the command is `log-sampler`. It has no network access and no background threads.
 
 ## Install
 
@@ -43,19 +43,19 @@ assert_eq!(template.as_str(), "user <num> took <num>ms");
 | `Stats` | Totals: seen, kept, dropped, tracked and weight sum |
 | `SamplerError` | Error type with a stable `code()`: `invalid_config`, `invalid_input`, `input_too_large` or `io` |
 
-Configuration is checked when a sampler is built and returns `invalid_config`. Lines at level `error` or higher pass every sampler unless `keep_errors(false)` is set. Only the reservoir and the deduplicator keep the weights equal to the input count.
+Configuration is checked when a sampler is built and returns `invalid_config`. Lines at level `error` or higher pass every sampler unless `keep_errors(false)` is set. Only the reservoir and the deduplicator keep the weights equal to the input count. For the deduplicator, a kept line weighs 1 and a summary weighs its `repeated` value.
 
 ## Command line
 
 ```sh
-printf 'a\nb\nc\n' | trysac-log-sampler --mode reservoir --size 2 --seed 7
+printf 'a\nb\nc\n' | log-sampler --mode reservoir --size 2 --seed 7
 ```
 
 Modes are `reservoir`, `rate`, `per-key` and `dedup`. The sample goes to standard output in input order, and the totals go to standard error. Options include `--size`, `--seed`, `--rate`, `--first`, `--then-every`, `--max-keys`, `--window-ms`, `--max-templates`, `--json`, `--message-field`, `--level-field`, `--timestamp-field`, `--key-field`, `--no-keep-errors` and `--weights`. Run with `--help` for the full list. Exit codes: 0 on success, 2 for a usage or configuration error, 1 for bad input or an I/O failure.
 
 ## Limits
 
-A line is limited to 65536 bytes and a key to 1024 bytes; larger input gives a typed error. Reservoir capacity is limited to 1000000, tracked keys to 10000000 and tracked templates to 1000000. JSON nesting is limited by `serde_json` (128 levels). Without a parsable timestamp, the deduplication window counts lines.
+A line is limited to 65536 bytes and a key to 1024 bytes; larger input gives a typed error. Reservoir capacity is limited to 1000000, tracked keys to 10000000 and tracked templates to 1000000. JSON nesting is limited by `serde_json` (128 levels). In `reservoir` mode the command holds at most 100000 lines at level `error` or higher outside the sample; later ones compete for a place in it. Without a parsable timestamp, the deduplication window counts lines.
 
 See [docs/SECURITY.md](docs/SECURITY.md) for the threat model.
 

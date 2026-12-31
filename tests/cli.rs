@@ -199,7 +199,7 @@ fn usage_errors_exit_with_two() {
 fn help_prints_usage() {
     let (code, out, err) = run_cli(&["--help"], "");
     assert_eq!(code, 0);
-    assert!(out.starts_with("usage: trysac-log-sampler"));
+    assert!(out.starts_with("usage: log-sampler"));
     assert_eq!(err, "");
 }
 
@@ -250,7 +250,7 @@ fn write_failures_exit_with_one() {
 
 #[test]
 fn the_built_executable_samples_standard_input() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_trysac-log-sampler"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_log-sampler"))
         .args(["--mode", "reservoir", "--size", "100", "--seed", "7"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -269,7 +269,7 @@ fn the_built_executable_samples_standard_input() {
         stderr.contains("seen=1000 kept=100 dropped=900"),
         "{stderr}"
     );
-    let failing = Command::new(env!("CARGO_BIN_EXE_trysac-log-sampler"))
+    let failing = Command::new(env!("CARGO_BIN_EXE_log-sampler"))
         .arg("--nope")
         .stdin(Stdio::null())
         .output()
