@@ -15,14 +15,19 @@ exclude = ["scripts/", ".github/", ".semgrep/", "fabrica.json", "docs-manifest.j
 name = "log_sampler"
 path = "src/lib.rs"
 
+[[bin]]
+name = "log-sampler"
+path = "src/main.rs"
+
 [features]
 # CI-only conformance tier: tests behind `#![cfg(feature = "conformance")]` run only when FABRICA_CI=1.
 conformance = []
 
 [dependencies]
+serde_json = ">=1,<2"
 
 [dev-dependencies]
-proptest = { version = "1", default-features = false, features = ["std"] }
+proptest = { version = ">=1,<2", default-features = false, features = ["std"] }
 
 [lints.rust]
 unsafe_code = "forbid"

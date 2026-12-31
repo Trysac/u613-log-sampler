@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Add the `log-sampler` crate: reservoir, rate, per-key sampling, template-based deduplication, text and JSON Lines input, and the `log-sampler` command line.
 - Initial project structure from the factory utility template.

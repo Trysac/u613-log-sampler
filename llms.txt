@@ -1,16 +1,15 @@
 # log-sampler
 
-> Reduces large log streams with uniform, reservoir and per-key sampling and collapses repeated messages while counting what was dropped Rust crate `trysac-log-sampler`, library `log_sampler`, MIT licensed,
-> Rust >= 1.88 (edition 2024), standard library only.
+> Reduces large log streams with uniform, reservoir, rate and per-key sampling, and collapses repeated messages inside a time window while counting what was dropped. Rust crate `trysac-log-sampler`, library `log_sampler`, MIT licensed, Rust >= 1.88 (edition 2024), runtime dependency serde_json.
 
 ## Docs
 
-- [README](README.md): problem, install, usage example
-- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
-- [Architecture](docs/ARCHITECTURE.md): shape of the crate and its public API
+- [README](README.md): problem, install, usage example, public API
+- [Architecture](docs/ARCHITECTURE.md): modules and decisions
 - [Testing](docs/TESTING.md): how to run and extend the tests
+- [Security](docs/SECURITY.md): threat model and limits
+- [Project](docs/PROJECT.md): objective, scope
 
 ## Optional
 
 - [Stack](docs/STACK.md): tools used and discarded
-- [Changelog](CHANGELOG.md): release history

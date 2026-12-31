@@ -1,31 +1,28 @@
 # Architecture
 
-## Purpose
+`trysac-log-sampler` is a small library with a thin command line over it. The library has one runtime dependency, `serde_json`, used for JSON Lines input and output.
 
-`trysac-log-sampler` is a small, dependency-free Rust library: Reduces large log streams with uniform, reservoir and per-key sampling and collapses repeated messages while counting what was dropped
+## Modules
 
-## Shape
-
-```text
-caller code --> crate log_sampler (src/lib.rs)
-                    |
-                    +-- pure functions, no I/O, no global mutable state
-                    +-- private modules under src/ (optional)
-```
-
-- **Public API**: every `pub` item reachable from `src/lib.rs`. Private modules and `pub(crate)` items
-  may change without a major version.
-- **Errors**: invalid input returns `Err` with the crate's `Error` enum (`#[non_exhaustive]`, so new
-  variants are not breaking). The library never panics on input, prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a trait (`std::io::Read` or a small custom
-  one) instead of opening resources, and record the choice in an ADR.
-- **Safety**: `unsafe` code is forbidden by the crate's lints.
-
-## Quality contract
-
-`scripts/check` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
+| Module | Role |
+|---|---|
+| `uniform` | `Reservoir<T>`: algorithm R with a seeded generator, and a weighted `merge` |
+| `samplers` | `RateSampler` (seeded hash of the key) and `PerKeySampler` (count per key in a two-generation table) |
+| `templating` | `Template::of`: a single pass over the characters, without regular expressions |
+| `dedup` | `Deduplicator`: groups by a 128-bit template hash inside a window; summaries on expiry, rotation or flush |
+| `records` | `Record`, `Level`, `Format` and timestamp parsing for plain text and JSON Lines |
+| `failure` | `SamplerError` with the codes `invalid_config`, `invalid_input`, `input_too_large` and `io` |
+| `metrics` | `Stats` |
+| `cli` | `run(args, input, output, errors) -> i32`; `src/main.rs` only reads the arguments and streams and calls it |
 
 ## Decisions
 
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+- Memory is bounded by configuration. Key and template tables use two generations: when the newer one holds half of the limit, the older one is dropped. The deduplicator emits the pending summaries of the dropped generation first. The table never exceeds its limit.
+- Time is an argument, never read from a clock, so results are deterministic. Text lines without a timestamp use their line number as the time.
+- Sampling decisions use a fixed, seeded hash (FNV-1a with a SplitMix64 finalizer), so results repeat across runs and platforms.
+- Input limits: 65536 bytes per line, 1024 bytes per key. The deduplicator keeps at most 1024 bytes of a message for its summary.
+- The command line buffers at most 100000 error lines for the reservoir mode; beyond that, error lines are sampled like the others.
+
+## Weights
+
+The reservoir gives each kept item the weight `seen / kept`; error lines that pass in the command line have weight 1. The deduplicator emits lines of weight 1, and its summaries carry the `repeated` count of the lines they stand for, so totals equal the input. The rate sampler gives `1 / rate` and the per-key sampler gives `then_every` for the periodic lines; these are estimates, not exact counts.
