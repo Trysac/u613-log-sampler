@@ -3,33 +3,24 @@
 ## Running
 
 ```sh
-cargo test                                                # unit, integration, property and doc tests
-cargo llvm-cov                                            # the same with a coverage summary
-cargo run --locked --manifest-path scripts/check/Cargo.toml   # every gate, as CI and the factory run it
+cargo test
+cargo run --locked --manifest-path scripts/check/Cargo.toml
 ```
+
+`cargo test` runs the integration tests, the property tests and the documentation test. The second command runs the gates as CI runs them.
+
+## Test files
+
+- `tests/api.rs`: tests of the public API from outside the crate. It covers reservoir capacity and determinism from a seed, reservoir uniformity, the weighted `merge` checked over 20000 seeded runs with a 2 % tolerance, `RateSampler` decisions being consistent per key, the weight of kept error lines, `PerKeySampler` keeping the first lines and then one in N, and rejection of invalid configuration. It uses proptest.
+- `tests/cli.rs`: tests of the command-line front end through `cli::run` and the built executable.
+- The usage example in `README.md` runs as a documentation test, because `src/lib.rs` includes the README as its crate documentation.
 
 ## Policy
 
-- Line coverage of the library (measured by `cargo llvm-cov`) must stay at or above 80 %; the gate
-  fails below it.
-- Integration tests in `tests/` exercise the public API only. They assert every observable effect:
-  returned values, returned errors (`assert_eq!(f(x), Err(Error::...))`) and their messages.
-- Property tests (`proptest!`) state invariants such as idempotence or round trips; the README
-  example runs as a doc test.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
-
-## Tiers
-
-- Local tier (every gate run, coverage measured here): unit, integration, property and doc tests, plus
-  conformance on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Start the file under `tests/` with
-  `#![cfg(feature = "conformance")]`; `scripts/check` enables the `conformance` feature only when
-  `FABRICA_CI=1`, while clippy always compiles it. The CI `conformance` job sets `FABRICA_CI=1` and runs
-  the full suite. Tools are installed by the optional `ci/conformance-setup.sh` (bash, CI only; verify
-  every download against a pinned SHA-256), and tests skip cleanly when their tool is missing.
+- Integration tests use only the public API and assert returned values and returned errors.
+- Tests are deterministic: no network, no wall clock, no dependence on test order. Seeds are fixed.
+- Each bug fix should start with a failing test that reproduces it.
 
 ## Layout
 
-Integration tests live in `tests/`, one file per area; private helpers may have `#[cfg(test)]` unit
-tests next to them. Fixtures and golden files go in `tests/fixtures/`.
+Integration tests live in `tests/`, one file per area. The crate's modules are not tested through private items from `tests/`.

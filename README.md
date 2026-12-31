@@ -1,46 +1,75 @@
-# log-sampler
+# trysac-log-sampler
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/u613-log-sampler/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u613-log-sampler/actions/workflows/ci.yml)
+Log streams grow faster than anyone reads them, and keeping every line is expensive. Cutting lines without a record makes later counts wrong. This crate reduces a stream with reservoir, rate and per-key sampling, and collapses repeated messages inside a time window. Every sampler counts what it saw, kept and dropped, and kept lines can carry a `sample_weight`.
 
-Reduces large log streams with uniform, reservoir and per-key sampling and collapses repeated messages while counting what was dropped
-
-## Problem
-
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+The library crate is `log_sampler`; the command is `trysac-log-sampler`. It has no network access and no background threads.
 
 ## Install
 
+The package is not published to crates.io. Install the command from the repository:
+
 ```sh
-cargo add trysac-log-sampler --git https://github.com/Trysac/u613-log-sampler
+cargo install --git https://github.com/Trysac/u613-log-sampler
 ```
 
-Requires Rust 1.88 or newer. No dependencies outside the standard library.
+Or depend on a local checkout in your `Cargo.toml`: `trysac-log-sampler = { path = "../u613-log-sampler" }`. The library is imported as `log_sampler`.
 
 ## Usage
 
 ```rust
-use log_sampler::{Error, normalize};
+use log_sampler::{Reservoir, Template};
 
-// normalize trims surrounding whitespace and lower-cases the text.
-assert_eq!(normalize("  Hello World ").as_deref(), Ok("hello world"));
+let mut sample = Reservoir::new(3, 7).unwrap();
+for line in 0..10 {
+    sample.offer(line);
+}
+assert_eq!(sample.items().len(), 3);
 
-// Blank input is rejected explicitly instead of returning an empty string.
-assert_eq!(log_sampler::normalize("   "), Err(Error::Blank));
+let template = Template::of("user 42 took 13ms").unwrap();
+assert_eq!(template.as_str(), "user <num> took <num>ms");
 ```
 
-## Documentation
+## Public API
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+| Type | What it does |
+|---|---|
+| `Reservoir<T>` | Uniform sample of fixed size, reproducible from a seed; `merge` weighs both sides by the items each has seen |
+| `RateSampler` | Keeps a fraction of keys by a seeded hash, so all lines of one key stay together |
+| `PerKeySampler` | Keeps the first lines of each key, then one of every `then_every`, with a limit of tracked keys |
+| `Deduplicator` | Replaces equal templates inside a time window by the first line and a summary with `repeated`, `first` and `last` |
+| `Template` | `Template::of` turns `user 42 took 13ms` into `user <num> took <num>ms`; also `<uuid>`, `<ip>`, `<hex>`, `<str>` |
+| `Record`, `Format`, `Level` | A line read as plain text or JSON Lines, with configurable message, level, timestamp and key fields |
+| `parse_timestamp_ms` | Reads epoch seconds, epoch milliseconds or RFC 3339 text as milliseconds |
+| `Stats` | Totals: seen, kept, dropped, tracked and weight sum |
+| `SamplerError` | Error type with a stable `code()`: `invalid_config`, `invalid_input`, `input_too_large` or `io` |
+
+Configuration is checked when a sampler is built and returns `invalid_config`. Lines at level `error` or higher pass every sampler unless `keep_errors(false)` is set. Only the reservoir and the deduplicator keep the weights equal to the input count.
+
+## Command line
+
+```sh
+printf 'a\nb\nc\n' | trysac-log-sampler --mode reservoir --size 2 --seed 7
+```
+
+Modes are `reservoir`, `rate`, `per-key` and `dedup`. The sample goes to standard output in input order, and the totals go to standard error. Options include `--size`, `--seed`, `--rate`, `--first`, `--then-every`, `--max-keys`, `--window-ms`, `--max-templates`, `--json`, `--message-field`, `--level-field`, `--timestamp-field`, `--key-field`, `--no-keep-errors` and `--weights`. Run with `--help` for the full list. Exit codes: 0 on success, 2 for a usage or configuration error, 1 for bad input or an I/O failure.
+
+## Limits
+
+A line is limited to 65536 bytes and a key to 1024 bytes; larger input gives a typed error. Reservoir capacity is limited to 1000000, tracked keys to 10000000 and tracked templates to 1000000. JSON nesting is limited by `serde_json` (128 levels). Without a parsable timestamp, the deduplication window counts lines.
+
+See [docs/SECURITY.md](docs/SECURITY.md) for the threat model.
 
 ## How to verify
 
-Run `make ci` from the repository root. It runs the same gate as the factory and CI, and it must pass before a pull request.
+```sh
+cargo fmt --all --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test
+cargo run --locked --manifest-path scripts/check/Cargo.toml
+```
 
-## License
+The usage example above runs as a documentation test under `cargo test`.
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+## Licence
+
+MIT.

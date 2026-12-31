@@ -2,23 +2,27 @@
 
 ## Threat model
 
-`trysac-log-sampler` is a pure library without I/O. The main risks are:
+`trysac-log-sampler` is a library and a command with no network access, no background threads and no shell. It reads the lines it is given and writes sampled lines and totals.
 
-- **Supply chain**: a compromised dependency or CI action. Mitigation: standard library only,
-  `Cargo.lock` with crates.io checksums and `--locked` builds, `cargo-audit` (RustSec) and
-  OSV-Scanner in the gates, Dependabot weekly updates, actions pinned by commit SHA, minimal
-  workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: memory unsafety, disabled TLS verification, command injection. Mitigation:
-  `unsafe_code = "forbid"` in `Cargo.toml`, clippy with `-D warnings`, and the factory's Semgrep
-  rules (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and return
-  explicit errors; never panic on input; never spawn a shell with untrusted data.
+### Defended
+
+- **Unbounded memory from hostile input**: lines are limited to 65536 bytes, keys to 1024 bytes and templates to 65536 bytes. Key, template and reservoir tables are limited by configuration, and the per-key and template tables evict old entries. Oversized input returns `input_too_large`.
+- **Panics on input**: invalid input returns a typed `SamplerError` (`invalid_input`, `input_too_large`, `invalid_config` or `io`) rather than panicking.
+- **Invalid UTF-8 on the command line**: input bytes are converted with lossy UTF-8 decoding.
+- **Deep JSON**: nesting is limited by `serde_json` (128 levels).
+- **Memory safety**: the crate contains no `unsafe` code.
+
+### Not defended
+
+- **Adversarial key choice**: sampling decisions use a seeded, non-cryptographic hash. Anyone who knows the seed and can write log lines can choose keys that are always kept or always dropped. Do not use the sampler as a security control.
+- **Eviction effects**: when a key or template table evicts entries, a forgotten key starts again from its first lines, so counts after eviction are approximate.
+- **Secrecy of log content**: the sampler passes kept lines through unchanged, so any secret in a kept line is written to the output. It does not redact.
+- **Resource use per line**: a stream of many distinct keys within the limits still costs CPU and memory up to the configured table sizes.
+
+## Supply chain
+
+The runtime dependency is `serde_json`. Builds use `Cargo.lock` with `--locked`. Dependency advisories are checked by the gates in `scripts/check`.
 
 ## Publishing
 
-Releases are git tags; publishing to crates.io needs a registry token, which is never stored in the
-repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+The package is not published to a registry. Releases are git tags.
