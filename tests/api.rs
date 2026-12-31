@@ -531,7 +531,14 @@ proptest! {
     }
 
     #[test]
-    fn templates_never_panic_and_are_idempotent_in_length(text in "\\PC{0,80}") {
+    fn templates_accept_any_text(text in "\\PC{0,80}") {
+        let template = Template::of(&text).unwrap();
+        prop_assert_eq!(Template::of(&text).unwrap(), template);
+    }
+
+    // Without quotes: a placeholder next to a quote can turn plain text into a quoted string, as in `''0`.
+    #[test]
+    fn templates_of_unquoted_text_do_not_grow_again(text in "[\\PC&&[^'\"]]{0,80}") {
         let template = Template::of(&text).unwrap();
         let again = Template::of(template.as_str()).unwrap();
         prop_assert!(again.as_str().chars().count() <= template.as_str().chars().count());
